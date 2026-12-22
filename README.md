@@ -74,6 +74,8 @@ taskflow-todo-app/
 ├── config.py                  # Paths and app configuration constants
 ├── data/
 │   └── tasks.json             # Local JSON task store (initialized to [])
+├── docs/
+│   └── dashboard.png          # Live dashboard screenshot
 ├── tests/
 │   ├── __init__.py
 │   ├── test_task_manager.py   # TC01–TC10 business logic tests
@@ -172,12 +174,9 @@ pytest -v tests
 
 ## Screenshots
 
-> Add your own screenshots after running the app locally and save them under a `docs/` folder (for example, `docs/dashboard.png` and `docs/delete-confirm.png`), then uncomment the Markdown below:
-
-<!--
 ![TaskFlow Dashboard](docs/dashboard.png)
-![Delete Confirmation](docs/delete-confirm.png)
--->
+
+*TaskFlow running live on Streamlit Community Cloud showing task creation feedback, the input form, and live task counters.*
 
 ---
 
