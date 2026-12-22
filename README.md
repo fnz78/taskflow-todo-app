@@ -1,8 +1,8 @@
 # TaskFlow – To-Do List Application
 
-A clean, modular, beginner-friendly To-Do List web application built with **Python**, **Streamlit**, **JSON storage**, and **Pytest**.
+A clean, modular, full-stack To-Do List web application built with **Python**, **Streamlit**, **Supabase (PostgreSQL)**, **JSON storage**, and **Pytest**.
 
-TaskFlow is structured as a learning project demonstrating real-world software engineering practices: layered architecture, defensive input validation, atomic file persistence, automated unit testing, Git workflow, and cloud deployment awareness.
+TaskFlow demonstrates real-world software engineering practices: layered architecture, defensive input validation, atomic file persistence, cloud PostgreSQL integration via IPv4 Session Pooler, automated unit testing, Git/GitHub workflow, and deployment on **Streamlit Community Cloud**.
 
 ---
 
@@ -14,6 +14,8 @@ TaskFlow is structured as a learning project demonstrating real-world software e
 - **Safe deletion** using a two-step **Delete → Confirm Delete / Cancel** flow managed with `st.session_state`.
 - **Live statistics**: Total, Pending, and Completed counters plus a visual progress bar.
 - **Status filters**: View **All**, **Pending**, or **Completed** tasks.
+- **Dual-mode persistence**: Automatically connects to **Supabase PostgreSQL** (via TLS + IPv4 Session Pooler + `st.secrets`) when configured, and falls back to local atomic **JSON** (`data/tasks.json`) for offline development and testing.
+- **SQL-injection & XSS-safe**: Uses parameterized SQL queries (`%s`), `html.escape()` for styled HTML rendering, and strict `.gitignore` protection for credentials.
 - **Reliable local persistence**: Atomic JSON writes and UTF-8 BOM-safe reads so data survives app restarts without half-written files.
 - **Safe error handling**: Corrupted or unreadable JSON triggers a clear error banner without overwriting the file.
 - **XSS-safe rendering**: User-entered task titles are escaped with `html.escape()` before rendering styled HTML.
@@ -42,16 +44,20 @@ TaskFlow follows **Separation of Concerns**, keeping UI code separate from busin
 flowchart TD
     A["Browser User"] --> B["app.py (Presentation Layer)"]
     B --> C["task_manager.py (Business Logic Layer)"]
-    C --> D["storage.py (Data Access Layer)"]
+    B -->|"when [supabase] secrets set"| G["db_storage.py (PostgreSQL Adapter)"]
+    C --> D["storage.py (Local JSON Layer)"]
     D --> E["data/tasks.json"]
+    G -->|"TLS / IPv4 Session Pooler"| H["Supabase PostgreSQL"]
     F["config.py (Configuration)"] -.-> B
     F -.-> C
     F -.-> D
+    F -.-> G
 ```
 
-- **`app.py`**: Streamlit UI, forms, filters, session state, flash messages, and delete confirmation.
+- **`app.py`**: Streamlit UI, forms, filters, session state, flash messages, delete confirmation, and automatic storage backend selection.
 - **`task_manager.py`**: CRUD operations, validation, UUID4 IDs, UTC timestamps, filtering, and counters. Contains **zero Streamlit imports**.
-- **`storage.py`**: Safe JSON reading/writing, `StorageError`, automatic missing-file setup, and atomic saves.
+- **`db_storage.py`**: Cloud persistence layer using `psycopg`, TLS (`sslmode="require"`), parameterized SQL queries, and atomic `UPDATE ... RETURNING` / `DELETE` statements against Supabase PostgreSQL.
+- **`storage.py`**: Safe local JSON reading/writing, `StorageError`, automatic missing-file setup, and atomic saves.
 - **`config.py`**: Centralized paths and constants using `pathlib.Path`.
 - **`tests/`**: Automated unit tests passing temporary file paths so real `data/tasks.json` is never modified.
 
@@ -72,9 +78,11 @@ taskflow-todo-app/
 │   ├── __init__.py
 │   ├── test_task_manager.py   # TC01–TC10 business logic tests
 │   └── test_storage.py        # Persistence & corruption-handling tests
+├── .devcontainer/
+│   └── devcontainer.json        # Dev container config for cloud workspaces
 ├── .streamlit/
 │   └── config.toml            # Streamlit theme & browser settings
-├── .gitignore                 # Excludes .venv, caches, and secrets
+├── .gitignore                 # Excludes .venv, caches, and secrets.toml
 ├── requirements.txt           # Minimal runtime & testing dependencies
 ├── README.md                  # Project documentation
 └── LICENSE                    # MIT License
@@ -221,12 +229,11 @@ When `[supabase]` secrets are configured, TaskFlow automatically uses **Supabase
 
 ## Future Improvements
 
-- Migrate `storage.py` to **Supabase (PostgreSQL)** for reliable cloud persistence.
-- Add user authentication so each user has private, isolated tasks.
+- Add user authentication (e.g., Supabase Auth or `st.login()`) so every user has a private, isolated task list.
 - Support editing existing task titles.
 - Add due dates, priority levels, and categories/tags.
 - Add search and sorting controls (newest, oldest, alphabetical).
-- Add CSV/JSON export and optional GitHub Actions CI to run `pytest` on every push.
+- Add CSV/JSON export and GitHub Actions CI to run `pytest` on every push.
 
 ---
 
