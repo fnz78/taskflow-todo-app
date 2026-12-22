@@ -26,7 +26,8 @@ TaskFlow is structured as a learning project demonstrating real-world software e
 | :--- | :--- |
 | **Python 3** | Core language (`pathlib`, `json`, `uuid`, `datetime`, `tempfile`) |
 | **Streamlit** | Web UI framework and interactive dashboard |
-| **JSON** | Local persistent storage (`data/tasks.json`) |
+| **JSON** | Local persistent storage (`data/tasks.json`) for learning & offline dev |
+| **Supabase (PostgreSQL)** | Optional persistent cloud storage via `psycopg` & IPv4 Session Pooler |
 | **Pytest** | Automated unit testing with isolated `tmp_path` fixtures |
 | **Git & GitHub** | Version control and source hosting |
 | **Streamlit Community Cloud** | Free web hosting for deployment |
@@ -62,7 +63,8 @@ flowchart TD
 taskflow-todo-app/
 ├── app.py                     # Streamlit frontend dashboard
 ├── task_manager.py            # Business logic & CRUD operations
-├── storage.py                 # JSON persistence & error handling
+├── storage.py                 # Local JSON persistence & error handling
+├── db_storage.py              # Optional Supabase PostgreSQL persistence
 ├── config.py                  # Paths and app configuration constants
 ├── data/
 │   └── tasks.json             # Local JSON task store (initialized to [])
@@ -183,10 +185,37 @@ pytest -v tests
 5. Streamlit automatically installs packages from `requirements.txt` and starts the app.
 6. Click **Deploy** and test the generated public URL.
 
-> **Important Storage Warning:**  
-> `data/tasks.json` is suitable **only for local learning and demonstrations**. On Streamlit Community Cloud (and other ephemeral or multi-replica cloud platforms), local files can be reset whenever the container restarts or redeploys, and separate visitors would share or overwrite the same file. **Never store private user data in a public repository or local JSON file on the cloud.**  
->  
-> For reliable, multi-user persistent cloud storage, replace the storage backend with an external database such as **Supabase (PostgreSQL)** and store credentials securely in **Streamlit Secrets** (`.streamlit/secrets.toml` locally, which is `.gitignore`d, and the app's **Settings → Secrets** dashboard in the cloud).
+### Optional: Enable Persistent Cloud Storage (Supabase PostgreSQL)
+
+When `[supabase]` secrets are configured, TaskFlow automatically uses **Supabase PostgreSQL** instead of local `data/tasks.json`:
+
+1. Create a free Supabase project and run in **SQL Editor**:
+   ```sql
+   CREATE TABLE IF NOT EXISTS public.tasks (
+       id UUID PRIMARY KEY,
+       owner_id TEXT NOT NULL,
+       title TEXT NOT NULL CHECK (char_length(trim(title)) > 0 AND char_length(title) <= 200),
+       completed BOOLEAN NOT NULL DEFAULT FALSE,
+       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+   );
+   CREATE INDEX IF NOT EXISTS idx_tasks_owner_created
+       ON public.tasks (owner_id, created_at DESC);
+   ALTER TABLE public.tasks ENABLE ROW LEVEL SECURITY;
+   ```
+2. In Supabase **Connect → Direct → Session pooler** (port `5432`, host ending in `.pooler.supabase.com` — **not** IPv6 Direct connection), copy your connection fields.
+3. Add them under **App → Settings → Secrets** on Streamlit Community Cloud (or in `.streamlit/secrets.toml` locally, which is `.gitignore`d):
+   ```toml
+   [supabase]
+   host = "aws-0-YOUR-REGION.pooler.supabase.com"
+   port = 5432
+   dbname = "postgres"
+   user = "postgres.YOUR_PROJECT_REF"
+   password = "YOUR_DB_PASSWORD"
+   ```
+
+> **Privacy Note:** Shared demo mode (`owner_id = "shared"`) lets all visitors with the URL view and edit the same task list. Do **not** store private user information without adding user authentication first.
+
+> **Local JSON Note:** If `[supabase]` secrets are absent, TaskFlow safely falls back to local `data/tasks.json` (suitable only for local learning and demonstrations).
 
 ---
 

@@ -19,6 +19,13 @@ from config import (
     MAX_TASK_TITLE_LENGTH,
     VALID_FILTERS,
 )
+from db_storage import (
+    add_task_db,
+    delete_task_db,
+    is_database_configured,
+    load_tasks_db,
+    toggle_task_status_db,
+)
 from storage import StorageError
 from task_manager import (
     add_task,
@@ -166,7 +173,7 @@ def inject_custom_css() -> None:
     )
 
 
-def render_add_task_form() -> None:
+def render_add_task_form(use_db: bool) -> None:
     """Render the add-task form with input validation."""
     with st.form("add_task_form", clear_on_submit=True):
         col_input, col_button = st.columns([4, 1], vertical_alignment="bottom")
@@ -186,7 +193,7 @@ def render_add_task_form() -> None:
 
     if submitted:
         try:
-            created = add_task(raw_title)
+            created = add_task_db(raw_title) if use_db else add_task(raw_title)
             st.session_state.pending_delete_id = None
             set_flash_message("success", f"Added task: '{created['title']}'")
             st.rerun()
@@ -215,7 +222,7 @@ def render_stats(counts: dict[str, int]) -> None:
         )
 
 
-def render_task_item(task: dict[str, Any]) -> None:
+def render_task_item(task: dict[str, Any], use_db: bool) -> None:
     """Render a single task card with status toggle and delete confirmation."""
     task_id = str(task.get("id", ""))
     safe_title = html.escape(str(task.get("title", "Untitled task")))
@@ -238,7 +245,11 @@ def render_task_item(task: dict[str, Any]) -> None:
                 use_container_width=True,
             ):
                 try:
-                    updated = toggle_task_status(task_id)
+                    updated = (
+                        toggle_task_status_db(task_id)
+                        if use_db
+                        else toggle_task_status(task_id)
+                    )
                     if updated is None:
                         set_flash_message(
                             "error", "Task not found. It may have already been deleted."
@@ -292,7 +303,11 @@ def render_task_item(task: dict[str, Any]) -> None:
                     use_container_width=True,
                 ):
                     try:
-                        deleted = delete_task(task_id)
+                        deleted = (
+                            delete_task_db(task_id)
+                            if use_db
+                            else delete_task(task_id)
+                        )
                         st.session_state.pending_delete_id = None
                         if deleted:
                             set_flash_message("success", "Task deleted.")
@@ -345,18 +360,28 @@ def main() -> None:
 
     render_flash_message()
 
+    use_db = is_database_configured()
+
     try:
-        all_tasks = get_all_tasks()
+        all_tasks = load_tasks_db() if use_db else get_all_tasks()
     except StorageError as exc:
-        st.error(
-            f"Unable to load your tasks safely.\n\n**Details:** {exc}\n\n"
-            "Fix or restore `data/tasks.json` and refresh the page. "
-            "TaskFlow did not overwrite your file.",
-            icon="🚨",
-        )
+        if use_db:
+            st.error(
+                f"Unable to connect to Supabase PostgreSQL.\n\n**Details:** {exc}\n\n"
+                "Verify `.streamlit/secrets.toml` (locally) or **Settings → Secrets** "
+                "(on Streamlit Community Cloud), and confirm the `public.tasks` table exists.",
+                icon="🚨",
+            )
+        else:
+            st.error(
+                f"Unable to load your tasks safely.\n\n**Details:** {exc}\n\n"
+                "Fix or restore `data/tasks.json` and refresh the page. "
+                "TaskFlow did not overwrite your file.",
+                icon="🚨",
+            )
         st.stop()
 
-    render_add_task_form()
+    render_add_task_form(use_db)
 
     st.divider()
 
@@ -381,15 +406,19 @@ def main() -> None:
         render_empty_state(selected_filter)
     else:
         for task in visible_tasks:
-            render_task_item(task)
+            render_task_item(task, use_db)
 
-    st.markdown(
-        '<p class="footer-note">'
-        "TaskFlow stores tasks locally in <code>data/tasks.json</code> for learning & demos. "
-        "For cloud deployments, connect a persistent database such as Supabase or PostgreSQL."
-        "</p>",
-        unsafe_allow_html=True,
-    )
+    if use_db:
+        footer_html = (
+            "Storage: <strong>Supabase PostgreSQL</strong> (persistent shared demo list). "
+            "Do not store private information without adding user authentication."
+        )
+    else:
+        footer_html = (
+            "Storage: local <code>data/tasks.json</code> (learning & demos). "
+            "Configure <code>[supabase]</code> in Streamlit Secrets for cloud persistence."
+        )
+    st.markdown(f'<p class="footer-note">{footer_html}</p>', unsafe_allow_html=True)
 
 
 if __name__ == "__main__":

@@ -12,3 +12,5 @@ TASKS_FILE: Path = DATA_DIR / "tasks.json"
 
 MAX_TASK_TITLE_LENGTH: int = 200
 VALID_FILTERS: tuple[str, ...] = ("All", "Pending", "Completed")
+DEFAULT_OWNER_ID: str = "shared"
+
