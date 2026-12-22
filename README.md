@@ -214,7 +214,7 @@ When `[supabase]` secrets are configured, TaskFlow automatically uses **Supabase
    ```toml
    [supabase]
    host = "aws-0-YOUR-REGION.pooler.supabase.com"
-   port = 5432
+   port = port no
    dbname = "postgres"
    user = "postgres.YOUR_PROJECT_REF"
    password = "YOUR_DB_PASSWORD"
